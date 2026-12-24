@@ -20,12 +20,17 @@ interface PageFlipBookProps {
 }
 
 interface CurlSession {
+  direction: 'next' | 'prev';
   peelingIndex: number;
   revealedIndex: number;
-  direction: 'next' | 'prev';
-  /** Initial corner tip position when the curl session mounts (live updates go via refs!) */
   initFx: number;
   initFy: number;
+}
+
+function setClip(el: HTMLDivElement | null, value: string): void {
+  if (!el) return;
+  el.style.clipPath = value;
+  (el.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = value;
 }
 
 export const PageFlipBook: React.FC<PageFlipBookProps> = ({
@@ -49,22 +54,15 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
   const bookRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const dragRafRef = useRef<number | null>(null);
+  const pendingDragPosRef = useRef<{ fx: number; fy: number; W: number; H: number } | null>(null);
+
+  // Persistent 3-slot DOM refs keyed by real pageIndex (prev, current, next stay mounted => zero blink!)
+  const slotRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const shadeRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const shadowRef = useRef<HTMLDivElement | null>(null);
-  const peelingRef = useRef<HTMLDivElement | null>(null);
-  const peelingShadeRef = useRef<HTMLDivElement | null>(null);
   const backRef = useRef<HTMLDivElement | null>(null);
   const backShadeRef = useRef<HTMLDivElement | null>(null);
-  const pendingDragPosRef = useRef<{ fx: number; fy: number; W: number; H: number } | null>(null);
-  const perfRef = useRef<{
-    kind: string;
-    startTime: number;
-    lastFrame: number;
-    frames: number;
-    moves: number;
-    maxGap: number;
-    maxApplyMs: number;
-    totalApplyMs: number;
-  } | null>(null);
+
   const dragRef = useRef<{
     startClientX: number;
     startClientY: number;
@@ -74,11 +72,21 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     active: boolean;
     direction: 'next' | 'prev';
     fromCorner: boolean;
-    pointerId: number;
     fx: number;
     fy: number;
     W: number;
     H: number;
+  } | null>(null);
+
+  const perfRef = useRef<{
+    kind: string;
+    startTime: number;
+    lastFrame: number;
+    frames: number;
+    moves: number;
+    maxGap: number;
+    maxApplyMs: number;
+    totalApplyMs: number;
   } | null>(null);
 
   useEffect(() => {
@@ -109,70 +117,6 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     };
   }, []);
 
-  /**
-   * Apply curl geometry directly to the DOM refs (ZERO React re-renders per frame!).
-   * On mobile phones this keeps touch drags and page turns silky smooth.
-   */
-  const applyCurlDom = useCallback((fx: number, fy: number, W: number, H: number) => {
-    const t0 = DEBUG_ENABLED ? performance.now() : 0;
-    const pEl = peelingRef.current;
-    const sEl = shadowRef.current;
-    const psEl = peelingShadeRef.current;
-    const bEl = backRef.current;
-    const bsEl = backShadeRef.current;
-
-    if (DEBUG_ENABLED && debugFlags.noClip) {
-      // A/B test mode: pure GPU translateX slide (no clip-path!) to compare FPS on the phone
-      const progress = Math.max(0, Math.min(1, (W - fx) / (W * 2)));
-      const tx = -progress * W;
-      if (pEl) {
-        pEl.style.clipPath = 'none';
-        (pEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = 'none';
-        pEl.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
-      }
-      if (sEl) sEl.style.opacity = '0';
-      if (bEl) bEl.style.opacity = '0';
-      if (psEl) psEl.style.opacity = '0';
-    } else {
-      const geom = computeCornerCurl(fx, fy, W, H);
-      if (sEl) {
-        sEl.style.clipPath = geom.frontClip;
-        (sEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = geom.frontClip;
-        sEl.style.background = `linear-gradient(${geom.foldAngleDeg + 90}deg, transparent 0%, transparent 72%, rgba(30,16,6,0.16) 90%, rgba(30,16,6,0.34) 100%)`;
-        sEl.style.opacity = String(Math.max(0.12, Math.sin(geom.curlStrength * Math.PI) * 0.92));
-      }
-      if (pEl) {
-        pEl.style.transform = 'translateZ(0)';
-        pEl.style.clipPath = geom.frontClip;
-        (pEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = geom.frontClip;
-      }
-      if (psEl) {
-        psEl.style.opacity = '1';
-        psEl.style.background = `linear-gradient(${geom.foldAngleDeg + 90}deg, rgba(56,34,14,0.05) 0%, transparent 32%, transparent 80%, rgba(44,24,10,0.24) 100%)`;
-      }
-      if (bEl) {
-        bEl.style.opacity = '1';
-        bEl.style.clipPath = geom.backClip;
-        (bEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = geom.backClip;
-      }
-      if (bsEl) {
-        bsEl.style.background = `linear-gradient(${geom.foldAngleDeg - 90}deg, rgba(255,250,240,0.68) 0%, rgba(235,220,196,0.26) 28%, rgba(162,130,94,0.18) 64%, rgba(64,38,16,0.36) 100%)`;
-      }
-    }
-
-    if (DEBUG_ENABLED && perfRef.current) {
-      const dur = performance.now() - t0;
-      perfRef.current.totalApplyMs += dur;
-      if (dur > perfRef.current.maxApplyMs) perfRef.current.maxApplyMs = dur;
-    }
-  }, []);
-
-  // Ensure initial curl frame is positioned before the very first paint
-  useLayoutEffect(() => {
-    if (!curl) return;
-    applyCurlDom(curl.initFx, curl.initFy, bookSize.width, bookSize.height);
-  }, [curl, bookSize.width, bookSize.height, applyCurlDom]);
-
   const pruneDistantRotations = useCallback(
     (centerIndex: number) => {
       setRotationMap((prev) => {
@@ -190,7 +134,100 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     [items],
   );
 
-  /** Smooth 60/120fps corner trajectory animation along a gentle natural arc (direct DOM refs) */
+  /**
+   * Apply live 2D corner-curl geometry directly to the already-mounted page slots.
+   * ZERO React re-renders per frame, ZERO DOM remounting on prev/next!
+   */
+  const applyCurlDom = useCallback(
+    (peelingIdx: number, fx: number, fy: number, W: number, H: number) => {
+      const t0 = DEBUG_ENABLED ? performance.now() : 0;
+      const pEl = slotRefs.current[peelingIdx];
+      const psEl = shadeRefs.current[peelingIdx];
+      const sEl = shadowRef.current;
+      const bEl = backRef.current;
+      const bsEl = backShadeRef.current;
+
+      if (DEBUG_ENABLED && debugFlags.noClip) {
+        const progress = Math.max(0, Math.min(1, (W - fx) / (W * 2)));
+        const tx = -progress * W;
+        if (pEl) {
+          setClip(pEl, 'none');
+          pEl.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
+        }
+        if (sEl) sEl.style.opacity = '0';
+        if (bEl) bEl.style.opacity = '0';
+        if (psEl) psEl.style.opacity = '0';
+      } else {
+        const geom = computeCornerCurl(fx, fy, W, H);
+        if (pEl) {
+          pEl.style.transform = 'none';
+          setClip(pEl, geom.frontClip);
+        }
+        if (psEl) {
+          psEl.style.opacity = '1';
+          psEl.style.background = `linear-gradient(${geom.foldAngleDeg + 90}deg, rgba(56,34,14,0.05) 0%, transparent 32%, transparent 80%, rgba(44,24,10,0.24) 100%)`;
+        }
+        if (sEl) {
+          setClip(sEl, geom.frontClip);
+          sEl.style.background = `linear-gradient(${geom.foldAngleDeg + 90}deg, transparent 0%, transparent 72%, rgba(30,16,6,0.16) 90%, rgba(30,16,6,0.34) 100%)`;
+          sEl.style.opacity = String(Math.max(0.12, Math.sin(geom.curlStrength * Math.PI) * 0.92));
+        }
+        if (bEl) {
+          bEl.style.opacity = '1';
+          setClip(bEl, geom.backClip);
+        }
+        if (bsEl) {
+          bsEl.style.background = `linear-gradient(${geom.foldAngleDeg - 90}deg, rgba(255,250,240,0.68) 0%, rgba(235,220,196,0.26) 28%, rgba(162,130,94,0.18) 64%, rgba(64,38,16,0.36) 100%)`;
+        }
+      }
+
+      if (DEBUG_ENABLED && perfRef.current) {
+        const dur = performance.now() - t0;
+        perfRef.current.totalApplyMs += dur;
+        if (dur > perfRef.current.maxApplyMs) perfRef.current.maxApplyMs = dur;
+      }
+    },
+    [],
+  );
+
+  // Sync resting slot clip-paths before paint whenever currentIndex/curl changes
+  useLayoutEffect(() => {
+    const { width: W, height: H } = bookSize;
+
+    // Reset shade overlays on all mounted slots
+    Object.values(shadeRefs.current).forEach((el) => {
+      if (el) el.style.opacity = '0';
+    });
+
+    if (curl) {
+      // Keep the revealed slot flat & full behind the peeling sheet
+      const revEl = slotRefs.current[curl.revealedIndex];
+      if (revEl) {
+        revEl.style.transform = 'none';
+        setClip(revEl, 'none');
+      }
+      applyCurlDom(curl.peelingIndex, curl.initFx, curl.initFy, W, H);
+      return;
+    }
+
+    // Resting state: prev stays mounted & GPU-warm (clipped to 0 width on the left spine)
+    const prevEl = slotRefs.current[currentIndex - 1];
+    if (prevEl) {
+      prevEl.style.transform = 'none';
+      setClip(prevEl, 'inset(0 100% 0 0)');
+    }
+    const curEl = slotRefs.current[currentIndex];
+    if (curEl) {
+      curEl.style.transform = 'none';
+      setClip(curEl, 'none');
+    }
+    const nextEl = slotRefs.current[currentIndex + 1];
+    if (nextEl) {
+      nextEl.style.transform = 'none';
+      setClip(nextEl, 'none');
+    }
+  }, [currentIndex, curl, bookSize, applyCurlDom]);
+
   const animateCorner = useCallback(
     (
       session: Omit<CurlSession, 'initFx' | 'initFy'>,
@@ -212,9 +249,10 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
       const startTime = performance.now();
       const { width: W, height: H } = bookSize;
       const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
       if (DEBUG_ENABLED) {
         perfRef.current = {
-          kind: `anim:${session.direction}:${session.peelingIndex}->${settleIndex}`,
+          kind: `curl:${session.direction}:${session.peelingIndex}->${settleIndex}`,
           startTime,
           lastFrame: startTime,
           frames: 0,
@@ -239,7 +277,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
         }
 
         if (t < 1) {
-          applyCurlDom(fx, fy, W, H);
+          applyCurlDom(session.peelingIndex, fx, fy, W, H);
           rafRef.current = requestAnimationFrame(step);
         } else {
           if (DEBUG_ENABLED && perfRef.current) {
@@ -265,7 +303,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
           ? prev
           : { ...session, initFx: fromX, initFy: fromY },
       );
-      applyCurlDom(fromX, fromY, W, H);
+      applyCurlDom(session.peelingIndex, fromX, fromY, W, H);
       rafRef.current = requestAnimationFrame(step);
     },
     [bookSize, applyCurlDom, pruneDistantRotations],
@@ -276,17 +314,13 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     const { width: W, height: H } = bookSize;
     soundEngine.playPageTurn();
     animateCorner(
-      {
-        peelingIndex: currentIndex,
-        revealedIndex: currentIndex + 1,
-        direction: 'next',
-      },
+      { peelingIndex: currentIndex, revealedIndex: currentIndex + 1, direction: 'next' },
       W - 24,
       H - 20,
       -W,
       H,
       H * 0.14,
-      640,
+      620,
       currentIndex + 1,
     );
   }, [curl, currentIndex, totalPages, bookSize, animateCorner]);
@@ -296,17 +330,13 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     const { width: W, height: H } = bookSize;
     soundEngine.playPageTurn();
     animateCorner(
-      {
-        peelingIndex: currentIndex - 1,
-        revealedIndex: currentIndex,
-        direction: 'prev',
-      },
+      { peelingIndex: currentIndex - 1, revealedIndex: currentIndex, direction: 'prev' },
       -W,
       H - 8,
       W,
       H,
       H * 0.1,
-      600,
+      580,
       currentIndex - 1,
     );
   }, [curl, currentIndex, bookSize, animateCorner]);
@@ -316,22 +346,17 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     const { width: W, height: H } = bookSize;
     soundEngine.playPageTurn();
     animateCorner(
-      {
-        peelingIndex: 0,
-        revealedIndex: currentIndex,
-        direction: 'prev',
-      },
+      { peelingIndex: 0, revealedIndex: currentIndex, direction: 'prev' },
       -W,
       H - 8,
       W,
       H,
       H * 0.1,
-      640,
+      620,
       0,
     );
   }, [curl, currentIndex, bookSize, animateCorner]);
 
-  /** Unified 2D corner-peel pointer handler (works on the corner handle AND anywhere on the page margins!) */
   const startPageDrag = (
     e: React.PointerEvent<HTMLElement>,
     forcedFromCorner: boolean,
@@ -357,7 +382,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     e.stopPropagation();
     bookRef.current?.setPointerCapture(e.pointerId);
 
-    const startFx = dir === 'next' ? (forcedFromCorner ? Math.min(W - 32, localX) : W - 12) : -W * 0.85;
+    const startFx = dir === 'next' ? (forcedFromCorner ? Math.min(W - 32, localX) : W - 12) : -W;
     const startFy = dir === 'next' ? (forcedFromCorner ? Math.min(H - 28, localY) : H - 10) : H - 8;
 
     dragRef.current = {
@@ -369,7 +394,6 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
       active: forcedFromCorner,
       direction: dir,
       fromCorner: forcedFromCorner,
-      pointerId: e.pointerId,
       fx: startFx,
       fy: startFy,
       W,
@@ -387,7 +411,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     }
   };
 
-  const scheduleDragDomUpdate = (fx: number, fy: number, W: number, H: number) => {
+  const scheduleDragDomUpdate = (peelingIdx: number, fx: number, fy: number, W: number, H: number) => {
     pendingDragPosRef.current = { fx, fy, W, H };
     if (DEBUG_ENABLED && perfRef.current) perfRef.current.moves += 1;
     if (dragRafRef.current !== null) return;
@@ -400,7 +424,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
         if (gap > perfRef.current.maxGap) perfRef.current.maxGap = gap;
       }
       const pos = pendingDragPosRef.current;
-      if (pos) applyCurlDom(pos.fx, pos.fy, pos.W, pos.H);
+      if (pos) applyCurlDom(peelingIdx, pos.fx, pos.fy, pos.W, pos.H);
     });
   };
 
@@ -441,7 +465,6 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
           maxApplyMs: 0,
           totalApplyMs: 0,
         };
-        dlog(`touchstart->drag ${drag.direction} p${currentIndex + 1} ptr=${e.pointerType}`);
       }
     }
 
@@ -464,10 +487,9 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
           initFy: fy,
         });
       } else {
-        scheduleDragDomUpdate(fx, fy, drag.W, drag.H);
+        scheduleDragDomUpdate(currentIndex, fx, fy, drag.W, drag.H);
       }
     } else {
-      // Unrolling previous page smoothly from the left spine (0% -> 100%, no jump!)
       const effectiveDx = Math.max(0, dx - 8);
       const fx = Math.min(drag.W, Math.max(-drag.W, -drag.W + effectiveDx * 2.05));
       const fy = Math.max(drag.H * 0.25, Math.min(drag.H, drag.H - Math.abs(dy) * 0.22));
@@ -482,7 +504,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
           initFy: fy,
         });
       } else {
-        scheduleDragDomUpdate(fx, fy, drag.W, drag.H);
+        scheduleDragDomUpdate(currentIndex - 1, fx, fy, drag.W, drag.H);
       }
     }
   };
@@ -491,6 +513,12 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
+
+    const totalMove = Math.hypot(
+      e.clientX - drag.startClientX,
+      e.clientY - drag.startClientY,
+    );
+
     if (DEBUG_ENABLED && perfRef.current && drag.active) {
       const p = perfRef.current;
       const totalMs = Math.round(performance.now() - p.startTime);
@@ -499,22 +527,12 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
       perfRef.current = null;
     }
 
-    const totalMove = Math.hypot(
-      e.clientX - drag.startClientX,
-      e.clientY - drag.startClientY,
-    );
-
     if (!drag.active) return;
 
-    // Quick tap on the curled corner performs a graceful full page turn
     if (drag.fromCorner && totalMove < 10 && currentIndex < totalPages - 1) {
       soundEngine.playPageTurn();
       animateCorner(
-        {
-          peelingIndex: currentIndex,
-          revealedIndex: currentIndex + 1,
-          direction: 'next',
-        },
+        { peelingIndex: currentIndex, revealedIndex: currentIndex + 1, direction: 'next' },
         drag.fx,
         drag.fy,
         -drag.W,
@@ -531,11 +549,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
       if (shouldTurn) {
         soundEngine.playPageTurn();
         animateCorner(
-          {
-            peelingIndex: currentIndex,
-            revealedIndex: currentIndex + 1,
-            direction: 'next',
-          },
+          { peelingIndex: currentIndex, revealedIndex: currentIndex + 1, direction: 'next' },
           drag.fx,
           drag.fy,
           -drag.W,
@@ -546,11 +560,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
         );
       } else {
         animateCorner(
-          {
-            peelingIndex: currentIndex,
-            revealedIndex: currentIndex + 1,
-            direction: 'next',
-          },
+          { peelingIndex: currentIndex, revealedIndex: currentIndex + 1, direction: 'next' },
           drag.fx,
           drag.fy,
           drag.W,
@@ -565,11 +575,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
       if (shouldReturn) {
         soundEngine.playPageTurn();
         animateCorner(
-          {
-            peelingIndex: currentIndex - 1,
-            revealedIndex: currentIndex,
-            direction: 'prev',
-          },
+          { peelingIndex: currentIndex - 1, revealedIndex: currentIndex, direction: 'prev' },
           drag.fx,
           drag.fy,
           drag.W,
@@ -580,11 +586,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
         );
       } else {
         animateCorner(
-          {
-            peelingIndex: currentIndex - 1,
-            revealedIndex: currentIndex,
-            direction: 'prev',
-          },
+          { peelingIndex: currentIndex - 1, revealedIndex: currentIndex, direction: 'prev' },
           drag.fx,
           drag.fy,
           -drag.W,
@@ -597,7 +599,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     }
   };
 
-  const renderPageContent = (index: number, interactive: boolean) => {
+  const renderPageContent = (index: number, isCurrent: boolean) => {
     if (index === items.length) {
       return (
         <CandleFinalePage
@@ -612,9 +614,10 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     if (!item) return null;
 
     const deg = rotationMap[item.id] ?? 0;
+    const interactive = isCurrent && !curl;
 
     return (
-      <div key={`page-${index}`} className="relative flex h-full w-full flex-col px-5 pt-5 pb-4">
+      <div className="relative flex h-full w-full flex-col px-5 pt-5 pb-4">
         {/* Clean single header: page counter + Location · Month Year */}
         <div className="flex items-baseline justify-between gap-3 border-b border-[#c9b292]/55 pb-2 pl-3">
           <span
@@ -631,17 +634,15 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
           </span>
         </div>
 
-        {/* Free paper above the polaroid: scrapbook doodles */}
         <DoodleBand index={index} side="top" />
 
-        {/* Centerpiece: Swipe-to-flip Polaroid with vintage stamp on white bottom margin */}
         <div className="shrink-0 py-2">
           <PolaroidCard
             key={item.id}
             item={item}
             mediaUrl={mediaUrls[item.id] || null}
             posterUrl={item.posterFile ? posterUrls[item.id] || null : null}
-            isActive={interactive && index === currentIndex && !curl}
+            isActive={interactive}
             rotationDeg={deg}
             disableTransition={!interactive}
             onRotationChange={(nextDeg) => {
@@ -654,14 +655,12 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
             videoMuted={videoMuted}
             onToggleVideoMute={onToggleVideoMute}
             onInspect={interactive ? () => onInspectItem(item) : undefined}
-            inCurl={!!curl}
+            inCurl={!!curl || !isCurrent}
           />
         </div>
 
-        {/* Free paper below the polaroid: scrapbook doodles */}
         <DoodleBand index={index} side="bottom" />
 
-        {/* Subtle one-time hint ONLY on Page 1 — Pages 2..13 stay completely clean! */}
         <div className="flex min-h-[26px] items-center justify-center pl-2 pr-10">
           {index === 0 && (
             <span
@@ -676,7 +675,6 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     );
   };
 
-  // Resting corner lift expands smoothly on desktop hover to invite grabbing
   const restFx = bookSize.width - (cornerHovered ? 68 : 42);
   const restFy = bookSize.height - (cornerHovered ? 60 : 38);
 
@@ -685,9 +683,21 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     [restFx, restFy, bookSize.width, bookSize.height],
   );
 
-  const revealedIndex = curl ? curl.revealedIndex : currentIndex;
-  const peelingIndex = curl ? curl.peelingIndex : null;
+  // Keep prev, current, and next permanently mounted (plus target during goToStart)
+  const visibleIndices = useMemo(() => {
+    const set = new Set<number>();
+    if (currentIndex - 1 >= 0) set.add(currentIndex - 1);
+    set.add(currentIndex);
+    if (currentIndex + 1 < totalPages) set.add(currentIndex + 1);
+    if (curl) {
+      set.add(curl.peelingIndex);
+      set.add(curl.revealedIndex);
+    }
+    return Array.from(set).sort((a, b) => a - b);
+  }, [currentIndex, totalPages, curl]);
+
   const showIdleCurl = !curl && currentIndex < totalPages - 1;
+  const shadowZ = curl ? (curl.direction === 'prev' ? 25 : 15) : 5;
 
   return (
     <div className="flex h-full w-full max-w-[446px] flex-col items-center justify-center gap-3 px-3">
@@ -740,61 +750,53 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
           }}
         />
 
-        {/* Interactive Paper Page Viewport */}
+        {/* Interactive Paper Page Viewport — REAL 2D corner curl over persistent 3-slot DOM */}
         <div
           ref={bookRef}
           onPointerDown={(e) => startPageDrag(e, false)}
           onPointerMove={handleBookPointerMove}
           onPointerUp={handleBookPointerUp}
           onPointerCancel={handleBookPointerUp}
-          className="relative h-full w-full overflow-hidden rounded-r-[14px] rounded-l-[5px]"
+          className="relative h-full w-full overflow-hidden rounded-r-[14px] rounded-l-[5px] bg-[#f4ebda]"
           style={{ touchAction: 'none' }}
         >
-          {/* BASE PAGE */}
-          <div className="paper-page absolute inset-0">
-            {renderPageContent(revealedIndex, !curl)}
-            {/* Spine binding crease */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8"
-              style={{
-                background:
-                  'linear-gradient(90deg, rgba(52,30,12,0.34) 0%, rgba(52,30,12,0.11) 44%, transparent 100%)',
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-5 left-[12px] z-20 border-l border-dashed border-[#9d7e5c]/32"
-            />
-          </div>
+          {visibleIndices.map((pageIdx) => {
+            const isCurrent = pageIdx === currentIndex;
+            let zIndex = 10;
+            if (curl) {
+              if (pageIdx === curl.peelingIndex) zIndex = 30;
+              else if (pageIdx === curl.revealedIndex) zIndex = curl.direction === 'prev' ? 20 : 10;
+              else zIndex = 5;
+            } else {
+              if (pageIdx === currentIndex - 1) zIndex = 30;
+              else if (isCurrent) zIndex = 20;
+              else zIndex = 10;
+            }
 
-          {/* LIVE 2D CORNER-PEEL PAPER CURL (driven by direct DOM refs — zero React re-renders per frame!) */}
-          {curl && peelingIndex !== null && (
-            <>
-              {/* Soft shadow cast across the revealed page beneath */}
+            return (
               <div
-                ref={shadowRef}
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-20"
-                style={{
-                  transform: 'translate3d(10px, 5px, 0)',
+                key={`slot-${pageIdx}`}
+                ref={(el) => {
+                  slotRefs.current[pageIdx] = el;
                 }}
-              />
-
-              {/* Peeling front sheet */}
-              <div
-                ref={peelingRef}
-                className="paper-page pointer-events-none absolute inset-0 z-30"
-                style={{
-                  transform: 'translateZ(0)',
-                }}
+                className={`paper-page absolute inset-0 ${
+                  isCurrent && !curl ? '' : 'pointer-events-none'
+                }`}
+                style={{ zIndex }}
               >
-                {renderPageContent(peelingIndex, false)}
+                {renderPageContent(pageIdx, isCurrent)}
+
+                {/* Live peel fold shading */}
                 <div
-                  ref={peelingShadeRef}
+                  ref={(el) => {
+                    shadeRefs.current[pageIdx] = el;
+                  }}
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 z-20"
+                  style={{ opacity: 0 }}
                 />
+
+                {/* Spine binding crease */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8"
@@ -803,16 +805,31 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
                       'linear-gradient(90deg, rgba(52,30,12,0.34) 0%, rgba(52,30,12,0.11) 44%, transparent 100%)',
                   }}
                 />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-5 left-[12px] z-20 border-l border-dashed border-[#9d7e5c]/32"
+                />
               </div>
+            );
+          })}
 
-              {/* Reflected curled underside flap */}
+          {/* Soft shadow cast across the revealed page beneath */}
+          {curl && (
+            <>
+              <div
+                ref={shadowRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  zIndex: shadowZ,
+                  transform: 'translate3d(10px, 5px, 0)',
+                }}
+              />
+              {/* Reflected curled underside paper flap */}
               <div
                 ref={backRef}
                 aria-hidden="true"
                 className="paper-page-back pointer-events-none absolute inset-0 z-40"
-                style={{
-                  transform: 'translateZ(0)',
-                }}
               >
                 <div ref={backShadeRef} className="h-full w-full" />
               </div>
@@ -822,19 +839,17 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
           {/* LIVE INTERACTIVE RESTING CURLED CORNER (GRAB OR TAP!) */}
           {showIdleCurl && (
             <>
-              {/* Under-corner next-page peek & soft crease shadow */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute right-0 bottom-0 z-20 h-20 w-20"
+                className="pointer-events-none absolute right-0 bottom-0 z-40 h-20 w-20"
                 style={{
                   background:
                     'linear-gradient(315deg, rgba(226,210,185,0.92) 0%, rgba(196,174,142,0.6) 28%, transparent 56%)',
                 }}
               />
-              {/* Visible lifted corner triangle */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-30"
+                className="pointer-events-none absolute inset-0 z-40"
                 style={{
                   filter: 'drop-shadow(-4px -3px 6px rgba(34, 18, 6, 0.3))',
                 }}
@@ -848,7 +863,6 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
                   }}
                 />
               </div>
-              {/* Generous 96x96 interactive corner grab zone */}
               <div
                 role="button"
                 tabIndex={0}
@@ -865,7 +879,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
                     goNext();
                   }
                 }}
-                className="absolute right-0 bottom-0 z-40 h-24 w-24 cursor-grab active:cursor-grabbing"
+                className="absolute right-0 bottom-0 z-50 h-24 w-24 cursor-grab active:cursor-grabbing"
                 style={{ touchAction: 'none' }}
               />
             </>

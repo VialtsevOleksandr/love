@@ -183,10 +183,14 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
     <div
       ref={cardRef}
       className="relative mx-auto w-full max-w-[354px]"
-      style={{
-        perspective: '1300px',
-        WebkitPerspective: '1300px',
-      }}
+      style={
+        inCurl
+          ? undefined
+          : {
+              perspective: '1300px',
+              WebkitPerspective: '1300px',
+            }
+      }
     >
       {/* Archival kraft paper backing mat peeking out behind Polaroid */}
       <div
@@ -239,17 +243,29 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
           aria-label={
             isBack ? 'Повернути до фото' : 'Потягни або натисни фото, щоб перевернути'
           }
-          className="polaroid-flipper relative w-full cursor-grab active:cursor-grabbing"
-          style={{
-            touchAction: 'pan-y',
-            transform: `rotateY(${displayDeg}deg) scale(${liftScale})`,
-            transition: isDragging || disableTransition
-              ? 'none'
-              : 'transform 540ms cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
+          className={
+            inCurl
+              ? 'relative w-full'
+              : 'polaroid-flipper relative w-full cursor-grab active:cursor-grabbing'
+          }
+          style={
+            inCurl
+              ? { touchAction: 'pan-y' }
+              : {
+                  touchAction: 'pan-y',
+                  transform: `rotateY(${displayDeg}deg) scale(${liftScale})`,
+                  transition: isDragging || disableTransition
+                    ? 'none'
+                    : 'transform 540ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }
+          }
         >
           {/* FRONT FACE — authentic Polaroid frame with crisp vintage stamp on the white bottom border */}
-          <div className="polaroid-face polaroid-front relative rounded-[5px] border border-[#e7dece] bg-[#fffdf8] px-3 pt-3 pb-2.5 shadow-[0_16px_32px_rgba(44,26,12,0.26),0_3px_8px_rgba(44,26,12,0.15)]">
+          <div
+            className={`${
+              inCurl ? (isBack ? 'hidden' : 'relative') : 'polaroid-face polaroid-front relative'
+            } rounded-[5px] border border-[#e7dece] bg-[#fffdf8] px-3 pt-3 pb-2.5 shadow-[0_16px_32px_rgba(44,26,12,0.26),0_3px_8px_rgba(44,26,12,0.15)]`}
+          >
             <div
               ref={mediaBoxRef}
               className="relative overflow-hidden rounded-[2px] bg-[#e5d9c7] shadow-[inset_0_1px_3px_rgba(32,18,8,0.22)]"
@@ -390,7 +406,15 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
           </div>
 
           {/* BACK FACE — cotton stationery postcard with faint ruled lines & handwritten caption */}
-          <div className="polaroid-face polaroid-back postcard-paper absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[5px] border border-[#dfcfb6] px-6 py-6 shadow-[0_22px_42px_rgba(36,20,8,0.34),0_4px_10px_rgba(36,20,8,0.2)]">
+          <div
+            className={`${
+              inCurl
+                ? isBack
+                  ? 'postcard-paper relative min-h-[340px]'
+                  : 'hidden'
+                : 'polaroid-face polaroid-back postcard-paper absolute inset-0'
+            } flex flex-col justify-between overflow-hidden rounded-[5px] border border-[#dfcfb6] px-6 py-6 shadow-[0_22px_42px_rgba(36,20,8,0.34),0_4px_10px_rgba(36,20,8,0.2)]`}
+          >
             <span className="pointer-events-none absolute top-3 left-3 h-3.5 w-3.5 border-t border-l border-[#bfa688]" />
             <span className="pointer-events-none absolute top-3 right-3 h-3.5 w-3.5 border-t border-r border-[#bfa688]" />
             <span className="pointer-events-none absolute bottom-3 left-3 h-3.5 w-3.5 border-b border-l border-[#bfa688]" />
