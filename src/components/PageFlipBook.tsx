@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { AlbumItem } from '../types/album';
 import { PolaroidCard } from './PolaroidCard';
 import { CandleFinalePage } from './CandleFinalePage';
+import { DoodleBand } from './PageDoodles';
 import { soundEngine } from '../audio/soundEngine';
 import { computeCornerCurl } from '../utils/pageCurl';
 
@@ -39,6 +40,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
   const totalPages = items.length + 1;
   const [currentIndex, setCurrentIndex] = useState(0);
   const [rotationMap, setRotationMap] = useState<Record<string, number>>({});
+  const [candleBlown, setCandleBlown] = useState(false);
   const [curl, setCurl] = useState<CurlSession | null>(null);
   const [cornerHovered, setCornerHovered] = useState(false);
   const [bookSize, setBookSize] = useState({ width: 400, height: 640 });
@@ -429,6 +431,8 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
         <CandleFinalePage
           onRestart={goToStart}
           onCandleBlown={onCandleBlown}
+          blown={candleBlown}
+          onBlownChange={setCandleBlown}
         />
       );
     }
@@ -438,7 +442,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     const deg = rotationMap[item.id] ?? 0;
 
     return (
-      <div className="relative flex h-full w-full flex-col justify-between px-5 pt-5 pb-4">
+      <div key={`page-${index}`} className="relative flex h-full w-full flex-col px-5 pt-5 pb-4">
         {/* Clean single header: page counter + Location · Month Year */}
         <div className="flex items-baseline justify-between gap-3 border-b border-[#c9b292]/55 pb-2 pl-3">
           <span
@@ -455,8 +459,11 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
           </span>
         </div>
 
+        {/* Free paper above the polaroid: scrapbook doodles */}
+        <DoodleBand index={index} side="top" />
+
         {/* Centerpiece: Swipe-to-flip Polaroid with vintage stamp on white bottom margin */}
-        <div className="my-auto py-2">
+        <div className="shrink-0 py-2">
           <PolaroidCard
             key={item.id}
             item={item}
@@ -477,6 +484,9 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
             onInspect={interactive ? () => onInspectItem(item) : undefined}
           />
         </div>
+
+        {/* Free paper below the polaroid: scrapbook doodles */}
+        <DoodleBand index={index} side="bottom" />
 
         {/* Subtle one-time hint ONLY on Page 1 — Pages 2..13 stay completely clean! */}
         <div className="flex min-h-[26px] items-center justify-center pl-2 pr-10">

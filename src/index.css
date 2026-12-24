@@ -374,3 +374,50 @@ body,
     transition-duration: 120ms;
   }
 }
+
+/* Soft diagonal lamp beams (atmosphere behind the book) */
+@keyframes beamDrift {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateX(-3%) rotate(var(--beam-rot));
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(3%) rotate(var(--beam-rot));
+  }
+}
+
+.light-beam {
+  position: absolute;
+  top: -20%;
+  height: 150%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 214, 150, 0.2) 0%,
+    rgba(255, 200, 130, 0.07) 55%,
+    transparent 90%
+  );
+  filter: blur(14px);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: beamDrift 14s ease-in-out infinite;
+  }
+}
+
+.light-beam-a {
+  --beam-rot: 16deg;
+  left: 6%;
+  width: 22%;
+  transform: rotate(16deg);
+}
+
+.light-beam-b {
+  --beam-rot: 22deg;
+  left: 40%;
+  width: 14%;
+  opacity: 0.7;
+  animation-delay: -6s;
+  transform: rotate(22deg);
+}

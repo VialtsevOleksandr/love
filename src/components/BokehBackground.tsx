@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AtmosphereLayer } from './AtmosphereLayer';
 
 interface Vec2 {
   x: number;
@@ -144,6 +145,10 @@ export const BokehBackground: React.FC = () => {
             'radial-gradient(circle 480px at 50% 48%, rgba(255, 224, 175, 0.13) 0%, rgba(255, 200, 140, 0.035) 48%, transparent 78%)',
         }}
       />
+
+      {/* Slow lamp-light beams drifting across the desk */}
+      <div className="light-beam light-beam-a" />
+      <div className="light-beam light-beam-b" />
 
       {/* Warm out-of-focus amber bokeh pools */}
       {AMBIENT_GLOWS.map((orb, idx) => (
@@ -331,6 +336,9 @@ export const BokehBackground: React.FC = () => {
           </g>
         ))}
       </svg>
+
+      {/* Floating golden dust, sparks and tiny hearts */}
+      <AtmosphereLayer />
 
       {/* Subtle warm dark desk vignette */}
       <div
