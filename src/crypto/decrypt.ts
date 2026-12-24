@@ -101,6 +101,12 @@ export async function loadMediaUrl(
     const decrypted = await decryptBuffer(key, encrypted);
     const blob = new Blob([decrypted], { type: mime });
     const objectUrl = URL.createObjectURL(blob);
+    // Warm the browser's image decoder cache so page turns don't flash blank
+    if (mime.startsWith('image/')) {
+      const img = new Image();
+      img.src = objectUrl;
+      void img.decode?.().catch(() => {});
+    }
     urlCache.set(file, objectUrl);
     inflightCache.delete(file);
     return objectUrl;

@@ -177,12 +177,12 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
         revealedIndex: currentIndex,
         direction: 'prev',
       },
-      -W * 0.92,
-      H - 12,
+      -W,
+      H - 8,
       W,
       H,
-      H * 0.12,
-      620,
+      H * 0.1,
+      600,
       currentIndex - 1,
     );
   }, [curl, currentIndex, bookSize, animateCorner]);
@@ -197,12 +197,12 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
         revealedIndex: currentIndex,
         direction: 'prev',
       },
-      -W * 0.92,
-      H - 12,
+      -W,
+      H - 8,
       W,
       H,
-      H * 0.12,
-      660,
+      H * 0.1,
+      640,
       0,
     );
   }, [curl, currentIndex, bookSize, animateCorner]);
@@ -307,9 +307,10 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
         fy,
       });
     } else {
-      // Unrolling previous page from left spine rightward
-      const fx = Math.min(drag.W, Math.max(-drag.W, -drag.W * 0.8 + dx * 1.35));
-      const fy = Math.max(drag.H * 0.25, Math.min(drag.H, drag.H - Math.abs(dy) * 0.25));
+      // Unrolling previous page smoothly from the left spine (0% -> 100%, no jump!)
+      const effectiveDx = Math.max(0, dx - 8);
+      const fx = Math.min(drag.W, Math.max(-drag.W, -drag.W + effectiveDx * 2.05));
+      const fy = Math.max(drag.H * 0.25, Math.min(drag.H, drag.H - Math.abs(dy) * 0.22));
       drag.fx = fx;
       drag.fy = fy;
       setCurl({
@@ -482,6 +483,7 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
             videoMuted={videoMuted}
             onToggleVideoMute={onToggleVideoMute}
             onInspect={interactive ? () => onInspectItem(item) : undefined}
+            inCurl={!!curl}
           />
         </div>
 
@@ -602,17 +604,17 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
           {/* LIVE 2D CORNER-PEEL PAPER CURL */}
           {curl && activeCurl && peelingIndex !== null && (
             <>
-              {/* Shadow cast across the revealed page beneath */}
+              {/* Soft shadow cast across the revealed page beneath (gradient only — no expensive blur!) */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 z-20"
                 style={{
                   clipPath: activeCurl.frontClip,
                   WebkitClipPath: activeCurl.frontClip,
-                  background: `linear-gradient(${activeCurl.foldAngleDeg + 90}deg, transparent 0%, transparent 66%, rgba(30,16,6,0.38) 100%)`,
-                  filter: 'blur(9px)',
-                  transform: 'translateX(10px) translateY(6px)',
-                  opacity: Math.max(0.15, Math.sin(activeCurl.curlStrength * Math.PI) * 0.95),
+                  background: `linear-gradient(${activeCurl.foldAngleDeg + 90}deg, transparent 0%, transparent 72%, rgba(30,16,6,0.16) 90%, rgba(30,16,6,0.34) 100%)`,
+                  transform: 'translate3d(10px, 5px, 0)',
+                  willChange: 'clip-path',
+                  opacity: Math.max(0.12, Math.sin(activeCurl.curlStrength * Math.PI) * 0.92),
                 }}
               />
 
@@ -622,6 +624,8 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
                 style={{
                   clipPath: activeCurl.frontClip,
                   WebkitClipPath: activeCurl.frontClip,
+                  transform: 'translateZ(0)',
+                  willChange: 'clip-path',
                 }}
               >
                 {renderPageContent(peelingIndex, false)}
@@ -642,28 +646,23 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
                 />
               </div>
 
-              {/* Reflected curled underside flap */}
+              {/* Reflected curled underside flap (pure GPU clip-path, no full-page drop-shadow!) */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-40"
+                className="paper-page-back pointer-events-none absolute inset-0 z-40"
                 style={{
-                  filter: 'drop-shadow(-8px 6px 14px rgba(24, 12, 4, 0.36))',
+                  clipPath: activeCurl.backClip,
+                  WebkitClipPath: activeCurl.backClip,
+                  transform: 'translateZ(0)',
+                  willChange: 'clip-path',
                 }}
               >
                 <div
-                  className="paper-page-back absolute inset-0"
+                  className="h-full w-full"
                   style={{
-                    clipPath: activeCurl.backClip,
-                    WebkitClipPath: activeCurl.backClip,
+                    background: `linear-gradient(${activeCurl.foldAngleDeg - 90}deg, rgba(255,250,240,0.68) 0%, rgba(235,220,196,0.26) 28%, rgba(162,130,94,0.18) 64%, rgba(64,38,16,0.36) 100%)`,
                   }}
-                >
-                  <div
-                    className="h-full w-full"
-                    style={{
-                      background: `linear-gradient(${activeCurl.foldAngleDeg - 90}deg, rgba(255,250,240,0.62) 0%, rgba(235,220,196,0.22) 28%, rgba(162,130,94,0.12) 64%, rgba(84,54,28,0.28) 100%)`,
-                    }}
-                  />
-                </div>
+                />
               </div>
             </>
           )}

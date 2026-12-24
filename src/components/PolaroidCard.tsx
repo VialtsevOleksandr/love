@@ -14,6 +14,8 @@ interface PolaroidCardProps {
   onToggleVideoMute: () => void;
   disableTransition?: boolean;
   onInspect?: () => void;
+  /** Suppress mounting <video> while a page curl is active to avoid mobile GPU lag */
+  inCurl?: boolean;
 }
 
 const TAPE_CLASSES: Record<TapeStyle, string> = {
@@ -35,6 +37,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
   onToggleVideoMute,
   disableTransition = false,
   onInspect,
+  inCurl = false,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -56,10 +59,12 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
   const isBack = Math.abs(Math.round(rotationDeg / 180)) % 2 === 1;
   const isDragging = dragDeg !== null;
 
+  const showLiveVideo = item.type === 'video' && !!mediaUrl && isActive && !inCurl && !isBack;
+
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || item.type !== 'video') return;
-    if (isActive && !isBack && !isDragging && mediaUrl) {
+    if (!el || !showLiveVideo) return;
+    if (!isDragging) {
       const playPromise = el.play();
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise
@@ -69,7 +74,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
     } else {
       el.pause();
     }
-  }, [isActive, isBack, isDragging, mediaUrl, item.type]);
+  }, [showLiveVideo, isDragging]);
 
   // Adaptive frame aspect ratio so EVERY photo (including wide meme m04) displays completely
   const isWide = item.width && item.height ? item.width / item.height > 1.8 : false;
@@ -278,6 +283,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
                       src={mediaUrl}
                       alt={item.displayLocation}
                       draggable={false}
+                      decoding="sync"
                       className="h-full w-full select-none object-cover"
                       style={{ objectPosition: item.objectPosition }}
                     />
@@ -293,7 +299,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
                   )
                 ) : (
                   <div className="relative h-full w-full bg-[#1a1310]">
-                    {mediaUrl ? (
+                    {showLiveVideo ? (
                       <video
                         ref={videoRef}
                         src={mediaUrl}
@@ -310,6 +316,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
                         src={posterUrl}
                         alt={item.displayLocation}
                         draggable={false}
+                        decoding="sync"
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -351,7 +358,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
                       </button>
                     )}
 
-                    {needsTapToPlay && mediaUrl && (
+                    {showLiveVideo && needsTapToPlay && (
                       <button
                         type="button"
                         onPointerDown={(e) => e.stopPropagation()}
