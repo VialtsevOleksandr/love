@@ -1,0 +1,376 @@
+@import "tailwindcss";
+
+:root {
+  --font-hand: 'Caveat', 'Marck Script', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', cursive;
+  --font-serif: 'Cormorant Garamond', Georgia, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', serif;
+  --font-ui: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100svh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: #140d09;
+  color: #3a2618;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.app-shell {
+  height: 100svh;
+  height: 100dvh;
+}
+
+/* Champagne gold-foil stamped title on leather hardcover */
+.gold-foil-text {
+  background: linear-gradient(168deg, #fff2d1 0%, #e6c37d 46%, #c69a4f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 1px rgba(10, 5, 2, 0.72));
+}
+
+/* Restore native color emoji rendering inside gold-foil gradient text */
+.gold-foil-reset {
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  background: none;
+  color: initial;
+  margin-left: 4px;
+}
+
+/* Vintage cream cotton scrapbook paper surface */
+.paper-page {
+  background-color: #f4ebda;
+  background-image:
+    radial-gradient(ellipse 96% 84% at 52% 38%, rgba(255, 252, 244, 0.68) 0%, rgba(226, 209, 179, 0.45) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.065'/%3E%3C/svg%3E");
+}
+
+.paper-page-back {
+  background-color: #e9dcc4;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.075'/%3E%3C/svg%3E");
+}
+
+/* Cotton stationery postcard back with subtle ruled lines */
+.postcard-paper {
+  background-color: #faf3e5;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 33px,
+      rgba(176, 146, 110, 0.14) 33px,
+      rgba(176, 146, 110, 0.14) 34px
+    ),
+    radial-gradient(ellipse 90% 80% at 50% 45%, rgba(255, 253, 248, 0.8) 0%, rgba(235, 220, 194, 0.4) 100%);
+}
+
+/* Fine leather grain cross-hatch */
+.bookcloth-texture {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)' opacity='0.14'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(0deg, rgba(255, 232, 195, 0.03) 0px, rgba(255, 232, 195, 0.03) 1px, transparent 1px, transparent 3px);
+}
+
+.brass-rivet {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 32%, #f9e6ba 0%, #c29548 56%, #5f4219 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+/* iOS Safari–safe 3D Polaroid flip with smooth lift */
+.polaroid-flipper {
+  position: relative;
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.polaroid-face {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.polaroid-front {
+  transform: rotateY(0deg) translateZ(1px);
+}
+
+.polaroid-back {
+  transform: rotateY(180deg) translateZ(1px);
+}
+
+/* Decorative semi-transparent washi tape styles */
+.washi-kraft {
+  background: linear-gradient(90deg, rgba(212, 184, 140, 0.72), rgba(226, 201, 159, 0.76));
+}
+
+.washi-blush {
+  background: linear-gradient(90deg, rgba(235, 182, 180, 0.68), rgba(244, 201, 196, 0.72));
+}
+
+.washi-sage {
+  background: linear-gradient(90deg, rgba(169, 190, 168, 0.68), rgba(188, 205, 184, 0.74));
+}
+
+.washi-dots {
+  background-color: rgba(241, 217, 178, 0.74);
+  background-image: radial-gradient(rgba(163, 114, 72, 0.34) 1.5px, transparent 1.5px);
+  background-size: 9px 9px;
+}
+
+.washi-stripe {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(228, 190, 168, 0.72),
+    rgba(228, 190, 168, 0.72) 5px,
+    rgba(250, 238, 226, 0.65) 5px,
+    rgba(250, 238, 226, 0.65) 10px
+  );
+}
+
+/* Shimmer loading placeholder for decrypted photos */
+@keyframes shimmer {
+  0% {
+    background-position: -220px 0;
+  }
+  100% {
+    background-position: 220px 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #eadfcd 25%, #f5ecdc 50%, #eadfcd 75%);
+  background-size: 440px 100%;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+/* Gentle ambient bokeh breathing */
+@keyframes bokehPulse {
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -52%) scale(1.04);
+  }
+}
+
+.bokeh-orb {
+  opacity: 0.72;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: bokehPulse 11s ease-in-out infinite;
+  }
+}
+
+@keyframes garlandShimmer {
+  0%,
+  100% {
+    opacity: 0.56;
+    transform: scale(0.86);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+  62% {
+    opacity: 0.78;
+    transform: scale(0.98);
+  }
+  80% {
+    opacity: 0.94;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes filamentPulse {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  45% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.86;
+  }
+}
+
+@keyframes bulbSway {
+  0%,
+  100% {
+    transform: rotate(-1.8deg);
+  }
+  50% {
+    transform: rotate(1.8deg);
+  }
+}
+
+.garland-shimmer {
+  opacity: 0.84;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: garlandShimmer 3.6s ease-in-out infinite;
+  }
+}
+
+.filament-pulse {
+  opacity: 0.9;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: filamentPulse 3.2s ease-in-out infinite;
+  }
+}
+
+.bulb-sway {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: bulbSway 6s ease-in-out infinite;
+  }
+}
+
+/* Lock wrong-password shake */
+@keyframes lockShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-9px);
+  }
+  36% {
+    transform: translateX(8px);
+  }
+  54% {
+    transform: translateX(-6px);
+  }
+  72% {
+    transform: translateX(5px);
+  }
+  90% {
+    transform: translateX(-2px);
+  }
+}
+
+.lock-shake {
+  animation: lockShake 460ms ease-in-out;
+}
+
+/* Strap unbuckle & cover open transition */
+.strap-unbuckle {
+  transform: translateX(22px) scale(0.98);
+  opacity: 0.9;
+}
+
+.cover-opening {
+  transform: scale(1.04) translateX(-14px);
+  opacity: 0;
+}
+
+/* Candle flame flicker */
+@keyframes flameFlicker {
+  0%,
+  100% {
+    transform: scaleX(1) scaleY(1) skewX(-1deg);
+  }
+  25% {
+    transform: scaleX(0.94) scaleY(1.06) skewX(2deg);
+  }
+  50% {
+    transform: scaleX(1.04) scaleY(0.96) skewX(-2.5deg);
+  }
+  75% {
+    transform: scaleX(0.96) scaleY(1.04) skewX(1.5deg);
+  }
+}
+
+.flame-flicker {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: flameFlicker 1.35s ease-in-out infinite;
+  }
+}
+
+/* Smoke wisp rising after extinguishing candle */
+@keyframes smokeRise {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.75);
+  }
+  22% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(1.22);
+  }
+}
+
+.smoke-wisp {
+  transform-origin: 120px 68px;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: smokeRise 2.2s ease-out forwards;
+  }
+}
+
+/* Wish message fade reveal */
+@keyframes wishReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.wish-reveal {
+  opacity: 1;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: wishReveal 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+/* Lightbox fade-in */
+@keyframes lightboxEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.lightbox-enter {
+  opacity: 1;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: lightboxEnter 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+/* Dampen spatial transitions when user prefers reduced motion */
+.polaroid-flipper,
+.cover-opening {
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 120ms;
+  }
+}
