@@ -6,6 +6,7 @@ import { CandleFinalePage } from './CandleFinalePage';
 import { DoodleBand } from './PageDoodles';
 import { soundEngine } from '../audio/soundEngine';
 import { computeCornerCurl } from '../utils/pageCurl';
+import { DEBUG_ENABLED, debugFlags, dlog } from '../utils/perfDebug';
 
 interface PageFlipBookProps {
   items: AlbumItem[];
@@ -54,6 +55,16 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
   const backRef = useRef<HTMLDivElement | null>(null);
   const backShadeRef = useRef<HTMLDivElement | null>(null);
   const pendingDragPosRef = useRef<{ fx: number; fy: number; W: number; H: number } | null>(null);
+  const perfRef = useRef<{
+    kind: string;
+    startTime: number;
+    lastFrame: number;
+    frames: number;
+    moves: number;
+    maxGap: number;
+    maxApplyMs: number;
+    totalApplyMs: number;
+  } | null>(null);
   const dragRef = useRef<{
     startClientX: number;
     startClientY: number;
@@ -103,31 +114,56 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
    * On mobile phones this keeps touch drags and page turns silky smooth.
    */
   const applyCurlDom = useCallback((fx: number, fy: number, W: number, H: number) => {
-    const geom = computeCornerCurl(fx, fy, W, H);
-    const sEl = shadowRef.current;
-    if (sEl) {
-      sEl.style.clipPath = geom.frontClip;
-      (sEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = geom.frontClip;
-      sEl.style.background = `linear-gradient(${geom.foldAngleDeg + 90}deg, transparent 0%, transparent 72%, rgba(30,16,6,0.16) 90%, rgba(30,16,6,0.34) 100%)`;
-      sEl.style.opacity = String(Math.max(0.12, Math.sin(geom.curlStrength * Math.PI) * 0.92));
-    }
+    const t0 = DEBUG_ENABLED ? performance.now() : 0;
     const pEl = peelingRef.current;
-    if (pEl) {
-      pEl.style.clipPath = geom.frontClip;
-      (pEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = geom.frontClip;
-    }
+    const sEl = shadowRef.current;
     const psEl = peelingShadeRef.current;
-    if (psEl) {
-      psEl.style.background = `linear-gradient(${geom.foldAngleDeg + 90}deg, rgba(56,34,14,0.05) 0%, transparent 32%, transparent 80%, rgba(44,24,10,0.24) 100%)`;
-    }
     const bEl = backRef.current;
-    if (bEl) {
-      bEl.style.clipPath = geom.backClip;
-      (bEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = geom.backClip;
-    }
     const bsEl = backShadeRef.current;
-    if (bsEl) {
-      bsEl.style.background = `linear-gradient(${geom.foldAngleDeg - 90}deg, rgba(255,250,240,0.68) 0%, rgba(235,220,196,0.26) 28%, rgba(162,130,94,0.18) 64%, rgba(64,38,16,0.36) 100%)`;
+
+    if (DEBUG_ENABLED && debugFlags.noClip) {
+      // A/B test mode: pure GPU translateX slide (no clip-path!) to compare FPS on the phone
+      const progress = Math.max(0, Math.min(1, (W - fx) / (W * 2)));
+      const tx = -progress * W;
+      if (pEl) {
+        pEl.style.clipPath = 'none';
+        (pEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = 'none';
+        pEl.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
+      }
+      if (sEl) sEl.style.opacity = '0';
+      if (bEl) bEl.style.opacity = '0';
+      if (psEl) psEl.style.opacity = '0';
+    } else {
+      const geom = computeCornerCurl(fx, fy, W, H);
+      if (sEl) {
+        sEl.style.clipPath = geom.frontClip;
+        (sEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = geom.frontClip;
+        sEl.style.background = `linear-gradient(${geom.foldAngleDeg + 90}deg, transparent 0%, transparent 72%, rgba(30,16,6,0.16) 90%, rgba(30,16,6,0.34) 100%)`;
+        sEl.style.opacity = String(Math.max(0.12, Math.sin(geom.curlStrength * Math.PI) * 0.92));
+      }
+      if (pEl) {
+        pEl.style.transform = 'translateZ(0)';
+        pEl.style.clipPath = geom.frontClip;
+        (pEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = geom.frontClip;
+      }
+      if (psEl) {
+        psEl.style.opacity = '1';
+        psEl.style.background = `linear-gradient(${geom.foldAngleDeg + 90}deg, rgba(56,34,14,0.05) 0%, transparent 32%, transparent 80%, rgba(44,24,10,0.24) 100%)`;
+      }
+      if (bEl) {
+        bEl.style.opacity = '1';
+        bEl.style.clipPath = geom.backClip;
+        (bEl.style as CSSStyleDeclaration & { webkitClipPath: string }).webkitClipPath = geom.backClip;
+      }
+      if (bsEl) {
+        bsEl.style.background = `linear-gradient(${geom.foldAngleDeg - 90}deg, rgba(255,250,240,0.68) 0%, rgba(235,220,196,0.26) 28%, rgba(162,130,94,0.18) 64%, rgba(64,38,16,0.36) 100%)`;
+      }
+    }
+
+    if (DEBUG_ENABLED && perfRef.current) {
+      const dur = performance.now() - t0;
+      perfRef.current.totalApplyMs += dur;
+      if (dur > perfRef.current.maxApplyMs) perfRef.current.maxApplyMs = dur;
     }
   }, []);
 
@@ -176,6 +212,18 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
       const startTime = performance.now();
       const { width: W, height: H } = bookSize;
       const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+      if (DEBUG_ENABLED) {
+        perfRef.current = {
+          kind: `anim:${session.direction}:${session.peelingIndex}->${settleIndex}`,
+          startTime,
+          lastFrame: startTime,
+          frames: 0,
+          moves: 0,
+          maxGap: 0,
+          maxApplyMs: 0,
+          totalApplyMs: 0,
+        };
+      }
 
       const step = (now: number) => {
         const t = Math.min(1, (now - startTime) / durationMs);
@@ -183,10 +231,25 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
         const fx = fromX + (toX - fromX) * e;
         const fy = fromY + (toY - fromY) * e - Math.sin(e * Math.PI) * arcLift;
 
+        if (DEBUG_ENABLED && perfRef.current) {
+          const gap = now - perfRef.current.lastFrame;
+          perfRef.current.lastFrame = now;
+          perfRef.current.frames += 1;
+          if (gap > perfRef.current.maxGap) perfRef.current.maxGap = gap;
+        }
+
         if (t < 1) {
           applyCurlDom(fx, fy, W, H);
           rafRef.current = requestAnimationFrame(step);
         } else {
+          if (DEBUG_ENABLED && perfRef.current) {
+            const p = perfRef.current;
+            const totalMs = Math.round(now - p.startTime);
+            const fps = p.frames > 0 ? Math.round((p.frames * 1000) / Math.max(1, now - p.startTime)) : 0;
+            const avgApp = p.frames > 0 ? (p.totalApplyMs / p.frames).toFixed(2) : '0';
+            dlog(`${p.kind} ${totalMs}ms ${p.frames}fr ~${fps}fps maxGap=${Math.round(p.maxGap)}ms app=${avgApp}/${p.maxApplyMs.toFixed(1)}ms`);
+            perfRef.current = null;
+          }
           rafRef.current = null;
           pruneDistantRotations(settleIndex);
           setCurrentIndex(settleIndex);
@@ -326,9 +389,16 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
 
   const scheduleDragDomUpdate = (fx: number, fy: number, W: number, H: number) => {
     pendingDragPosRef.current = { fx, fy, W, H };
+    if (DEBUG_ENABLED && perfRef.current) perfRef.current.moves += 1;
     if (dragRafRef.current !== null) return;
-    dragRafRef.current = requestAnimationFrame(() => {
+    dragRafRef.current = requestAnimationFrame((now) => {
       dragRafRef.current = null;
+      if (DEBUG_ENABLED && perfRef.current) {
+        const gap = now - perfRef.current.lastFrame;
+        perfRef.current.lastFrame = now;
+        perfRef.current.frames += 1;
+        if (gap > perfRef.current.maxGap) perfRef.current.maxGap = gap;
+      }
       const pos = pendingDragPosRef.current;
       if (pos) applyCurlDom(pos.fx, pos.fy, pos.W, pos.H);
     });
@@ -359,6 +429,20 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
       }
       drag.active = true;
       justActivated = true;
+      if (DEBUG_ENABLED) {
+        const t = performance.now();
+        perfRef.current = {
+          kind: `drag:${drag.direction}:p${currentIndex + 1}`,
+          startTime: t,
+          lastFrame: t,
+          frames: 0,
+          moves: 0,
+          maxGap: 0,
+          maxApplyMs: 0,
+          totalApplyMs: 0,
+        };
+        dlog(`touchstart->drag ${drag.direction} p${currentIndex + 1} ptr=${e.pointerType}`);
+      }
     }
 
     const rect = bookRef.current?.getBoundingClientRect();
@@ -407,6 +491,13 @@ export const PageFlipBook: React.FC<PageFlipBookProps> = ({
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
+    if (DEBUG_ENABLED && perfRef.current && drag.active) {
+      const p = perfRef.current;
+      const totalMs = Math.round(performance.now() - p.startTime);
+      const fps = p.frames > 0 ? Math.round((p.frames * 1000) / Math.max(1, totalMs)) : 0;
+      dlog(`${p.kind} ${totalMs}ms mv=${p.moves} fr=${p.frames} ~${fps}fps maxGap=${Math.round(p.maxGap)}ms`);
+      perfRef.current = null;
+    }
 
     const totalMove = Math.hypot(
       e.clientX - drag.startClientX,

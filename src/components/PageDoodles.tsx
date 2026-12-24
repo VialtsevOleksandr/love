@@ -575,7 +575,7 @@ export const DoodleBand: React.FC<{ index: number; side: 'top' | 'bottom' }> = (
     <div
       ref={ref}
       aria-hidden="true"
-      className={`pointer-events-none flex min-h-0 flex-1 items-center overflow-hidden py-1 ${
+      className={`doodle-band pointer-events-none flex min-h-0 flex-1 items-center overflow-hidden py-1 ${
         placements.length === 1 ? 'justify-center' : 'justify-around'
       } ${side === 'bottom' ? 'pr-12 pl-4' : 'px-4'}`}
       style={{ visibility: fit === 0 ? 'hidden' : 'visible' }}

@@ -4,6 +4,8 @@ import { BokehBackground } from './components/BokehBackground';
 import { AlbumCover } from './components/AlbumCover';
 import { PageFlipBook } from './components/PageFlipBook';
 import { PhotoLightbox } from './components/PhotoLightbox';
+import { PerfOverlay } from './components/PerfOverlay';
+import { DEBUG_ENABLED } from './utils/perfDebug';
 import { clearMediaCache, loadMediaUrl, unlockAlbum } from './crypto/decrypt';
 import { soundEngine } from './audio/soundEngine';
 import type { AlbumItem } from './types/album';
@@ -197,6 +199,8 @@ export const App: React.FC = () => {
           onClose={() => setInspectedItem(null)}
         />
       )}
+
+      {DEBUG_ENABLED && <PerfOverlay />}
     </div>
   );
 };

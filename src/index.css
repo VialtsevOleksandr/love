@@ -422,3 +422,24 @@ body,
   animation-delay: -6s;
   transform: rotate(22deg);
 }
+
+/* Opt-in ?debug=1 A/B performance toggle classes (never active normally) */
+html.dbg-no-bganim .bokeh-orb,
+html.dbg-no-bganim .garland-shimmer,
+html.dbg-no-bganim .filament-pulse,
+html.dbg-no-bganim .bulb-sway,
+html.dbg-no-bganim .light-beam {
+  animation: none !important;
+}
+html.dbg-no-bganim .light-beam,
+html.dbg-no-bganim .bokeh-orb {
+  display: none !important;
+}
+html.dbg-no-noise .paper-page,
+html.dbg-no-noise .paper-page-back,
+html.dbg-no-noise .bookcloth-texture {
+  background-image: none !important;
+}
+html.dbg-no-doodles .doodle-band {
+  visibility: hidden !important;
+}

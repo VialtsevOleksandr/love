@@ -139,6 +139,11 @@ export const AtmosphereLayer: React.FC = () => {
     };
 
     const frame = (now: number) => {
+      if (document.documentElement.classList.contains('dbg-no-bganim')) {
+        ctx.clearRect(0, 0, w, h);
+        if (!reduced) raf = requestAnimationFrame(frame);
+        return;
+      }
       ctx.clearRect(0, 0, w, h);
       for (let i = 0; i < motes.length; i += 1) {
         const m = motes[i];
