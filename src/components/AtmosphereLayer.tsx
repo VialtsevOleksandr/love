@@ -125,9 +125,10 @@ export const AtmosphereLayer: React.FC = () => {
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Soft dust sprites look identical at DPR 1 on phones and use 4x less GPU fill rate
       w = window.innerWidth;
       h = window.innerHeight;
+      const dpr = w < 600 ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       canvas.style.width = `${w}px`;

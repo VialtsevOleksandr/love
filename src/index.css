@@ -393,14 +393,15 @@ body,
   top: -20%;
   height: 150%;
   pointer-events: none;
-  mix-blend-mode: screen;
+  /* Soft horizontal fade — avoids expensive blur()/mix-blend-mode on mobile GPUs */
   background: linear-gradient(
-    180deg,
-    rgba(255, 214, 150, 0.2) 0%,
-    rgba(255, 200, 130, 0.07) 55%,
-    transparent 90%
+    90deg,
+    transparent 0%,
+    rgba(255, 214, 150, 0.085) 38%,
+    rgba(255, 224, 168, 0.11) 50%,
+    rgba(255, 214, 150, 0.085) 62%,
+    transparent 100%
   );
-  filter: blur(14px);
   @media (prefers-reduced-motion: no-preference) {
     animation: beamDrift 14s ease-in-out infinite;
   }

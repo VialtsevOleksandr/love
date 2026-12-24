@@ -283,7 +283,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
                       src={mediaUrl}
                       alt={item.displayLocation}
                       draggable={false}
-                      decoding="sync"
+                      decoding="async"
                       className="h-full w-full select-none object-cover"
                       style={{ objectPosition: item.objectPosition }}
                     />
@@ -316,7 +316,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
                         src={posterUrl}
                         alt={item.displayLocation}
                         draggable={false}
-                        decoding="sync"
+                        decoding="async"
                         className="h-full w-full object-cover"
                       />
                     ) : (
