@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Maximize2, Play, Volume2, VolumeX } from 'lucide-react';
 import type { AlbumItem, TapeStyle } from '../types/album';
 import { TravelStamp } from './TravelStamp';
@@ -44,6 +44,8 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
   const mediaBoxRef = useRef<HTMLDivElement | null>(null);
   const [needsTapToPlay, setNeedsTapToPlay] = useState(false);
   const [dragDeg, setDragDeg] = useState<number | null>(null);
+  const prevInCurlRef = useRef(inCurl);
+  const [skipFlipTransition, setSkipFlipTransition] = useState(false);
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -58,6 +60,27 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
   const displayDeg = dragDeg !== null ? dragDeg : rotationDeg;
   const isBack = Math.abs(Math.round(rotationDeg / 180)) % 2 === 1;
   const isDragging = dragDeg !== null;
+  const exitingCurl = prevInCurlRef.current && !inCurl;
+
+  // Prevent re-flipping rotateY(0 -> 180) when coming out of flat inCurl mode
+  useLayoutEffect(() => {
+    if (prevInCurlRef.current && !inCurl) {
+      setSkipFlipTransition(true);
+    }
+    prevInCurlRef.current = inCurl;
+  }, [inCurl]);
+
+  useEffect(() => {
+    if (!skipFlipTransition) return;
+    let id2 = 0;
+    const id1 = requestAnimationFrame(() => {
+      id2 = requestAnimationFrame(() => setSkipFlipTransition(false));
+    });
+    return () => {
+      cancelAnimationFrame(id1);
+      if (id2) cancelAnimationFrame(id2);
+    };
+  }, [skipFlipTransition]);
 
   const showLiveVideo = item.type === 'video' && !!mediaUrl && isActive && !inCurl && !isBack;
 
@@ -182,15 +205,16 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
   return (
     <div
       ref={cardRef}
-      className="relative mx-auto w-full max-w-[354px]"
-      style={
-        inCurl
-          ? undefined
+      className="relative mx-auto w-full"
+      style={{
+        maxWidth: 'min(354px, 40dvh)',
+        ...(inCurl
+          ? {}
           : {
               perspective: '1300px',
               WebkitPerspective: '1300px',
-            }
-      }
+            }),
+      }}
     >
       {/* Archival kraft paper backing mat peeking out behind Polaroid */}
       <div
@@ -245,25 +269,30 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
           }
           className={
             inCurl
-              ? 'relative w-full'
-              : 'polaroid-flipper relative w-full cursor-grab active:cursor-grabbing'
+              ? 'relative w-full focus:outline-none'
+              : 'polaroid-flipper relative w-full cursor-grab focus:outline-none active:cursor-grabbing'
           }
           style={
             inCurl
-              ? { touchAction: 'pan-y' }
+              ? { touchAction: 'pan-y', transition: 'none' }
               : {
                   touchAction: 'pan-y',
                   transform: `rotateY(${displayDeg}deg) scale(${liftScale})`,
-                  transition: isDragging || disableTransition
-                    ? 'none'
-                    : 'transform 540ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  transition:
+                    isDragging || disableTransition || exitingCurl || skipFlipTransition
+                      ? 'none'
+                      : 'transform 540ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }
           }
         >
           {/* FRONT FACE — authentic Polaroid frame with crisp vintage stamp on the white bottom border */}
           <div
             className={`${
-              inCurl ? (isBack ? 'hidden' : 'relative') : 'polaroid-face polaroid-front relative'
+              inCurl
+                ? isBack
+                  ? 'invisible relative'
+                  : 'relative'
+                : 'polaroid-face polaroid-front relative'
             } rounded-[5px] border border-[#e7dece] bg-[#fffdf8] px-3 pt-3 pb-2.5 shadow-[0_16px_32px_rgba(44,26,12,0.26),0_3px_8px_rgba(44,26,12,0.15)]`}
           >
             <div
@@ -290,7 +319,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
                 className="relative w-full"
                 style={{
                   aspectRatio: frameAspect,
-                  maxHeight: isWide ? '220px' : '372px',
+                  maxHeight: isWide ? '220px' : 'min(372px, 41dvh)',
                 }}
               >
                 {item.type === 'image' ? (
@@ -410,7 +439,7 @@ export const PolaroidCard: React.FC<PolaroidCardProps> = ({
             className={`${
               inCurl
                 ? isBack
-                  ? 'postcard-paper relative min-h-[340px]'
+                  ? 'postcard-paper absolute inset-0'
                   : 'hidden'
                 : 'polaroid-face polaroid-back postcard-paper absolute inset-0'
             } flex flex-col justify-between overflow-hidden rounded-[5px] border border-[#dfcfb6] px-6 py-6 shadow-[0_22px_42px_rgba(36,20,8,0.34),0_4px_10px_rgba(36,20,8,0.2)]`}
